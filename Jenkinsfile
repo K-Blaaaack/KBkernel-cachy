@@ -1,5 +1,8 @@
 @Library('kbkernel-ci') _
 
+// 分支名 → 变体名：kbkernel-generic → generic，kbkernel-t480 → t480
+def variant = env.BRANCH_NAME?.replaceFirst(/^kbkernel-/, '') ?: 'generic'
+
 properties([
   parameters([
     booleanParam(name: 'DRY_RUN', defaultValue: true,
@@ -8,8 +11,10 @@ properties([
   ])
 ])
 
+echo "分支 ${env.BRANCH_NAME} → 变体 ${variant}"
+
 kbkernelBuild(
-  variant:  'generic',
+  variant:  variant,
   image:    'kbkernel-cachy-kbuild:latest',
   jobs:     (params.JOBS ?: '40') as Integer,
   timeoutM: 300,
