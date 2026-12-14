@@ -4,9 +4,20 @@
 # Contributor: Jan Alexander Steffens (heftig) <jan.steffens@gmail.com>
 # Contributor: Tobias Powalowski <tpowa@archlinux.org>
 # Contributor: Thomas Baechler <thomas@archlinux.org>
+#
+# ---------------------------------------------------------------------------
+# 派生与修改声明（GNU GPL v2 §2a）
+# 本配方是 CachyOS/linux-cachyos（源自 Arch Linux linux）配方的再分发修改版，
+# 属 KBkernel-cachy 项目。修改者：K-Black <aa1231951@outlook.com>
+# 对应源码与构建配方：https://github.com/K-Blaaaack/KBkernel-cachy
+# 上游版权与署名归 Maintainer/Contributor 所有，依 GNU GPL v2 再分发。
+# ---------------------------------------------------------------------------
 
 ### BUILD OPTIONS
 # Set these variables to ANYTHING that is not null or choose proper variable to enable them
+
+### 调试信息（CONFIG_DEBUG_INFO）：yes=保留（默认，含 BTF）/ no=关闭（更快更小；开启 _build_debug 时请保持 yes）
+: "${_use_debug_info:=yes}"
 
 ### Selecting CachyOS config
 : "${_cachy_config:=yes}"
@@ -20,7 +31,7 @@
 # 'eevdf' - select 'EEVDF Scheduler'
 # 'rt' - select EEVDF, but includes a series of realtime patches
 # 'rt-bore' - select Burst-Oriented Response Enhancer, but includes a series of realtime patches
-: "${_cpusched:=cachyos}"
+: "${_cpusched:=bore}"
 
 ### Tweak kernel options prior to a build via nconfig
 : "${_makenconfig:=no}"
@@ -85,7 +96,7 @@
 # - "native" (use compiler autodetection)
 # - "zen4" (Use znver4 compiler optimizations)
 # - "generic" (kernel's default - to share the package between machines with different CPU µarch as long as they are x86-64)
-: "${_processor_opt:=}"
+: "${_processor_opt:=generic_v3}"
 
 # Clang LTO mode, only available with the "llvm" compiler - options are "none", "full" or "thin".
 # ATTENTION - one of three predefined values should be selected!
@@ -172,11 +183,11 @@ _is_ci_build() {
 }
 
 if _is_lto_kernel && [ "$_use_lto_suffix" = "yes"  ]; then
-    _pkgsuffix=cachyos-lto
+    _pkgsuffix=kbkernel-cachy-t480-lto
 elif ! _is_lto_kernel && [ "$_use_gcc_suffix" = "yes" ]; then
-    _pkgsuffix=cachyos-gcc
+    _pkgsuffix=kbkernel-cachy-t480-gcc
 else
-    _pkgsuffix=cachyos
+    _pkgsuffix=kbkernel-cachy-t480
 fi
 
 pkgbase="linux-$_pkgsuffix"
@@ -186,13 +197,13 @@ _minor=8
 #_rcver=rc8
 pkgver=${_major}.${_minor}
 _tagrel=1
-pkgrel=2
+pkgrel=1
 _srcname=cachyos-${_major}.${_minor}-${_tagrel}
-pkgdesc='Linux EEVDF + LTO + AutoFDO + Propeller Cachy Sauce Kernel by CachyOS with other patches and improvements.'
+pkgdesc='KBkernel-cachy Linux（CachyOS EEVDF/LTO 基座 + BORE + ThinLTO + x86-64-v3，关闭 Intel 无线 LAR）'
 _kernver="$pkgver-$pkgrel"
 _kernuname="${pkgver}-${_pkgsuffix}"
 arch=('x86_64')
-url="https://github.com/CachyOS/linux-cachyos"
+url="https://github.com/K-Blaaaack/KBkernel-cachy"
 license=('GPL-2.0-only')
 options=('!strip' '!debug' '!lto')
 makedepends=(
@@ -217,14 +228,14 @@ makedepends=(
   zstd
 )
 
-_patchsource="https://raw.githubusercontent.com/cachyos/kernel-patches/master/${_major}"
-_nv_ver=620.85.02
+_patchsource="https://ghfast.top/https://raw.githubusercontent.com/cachyos/kernel-patches/master/${_major}"
+_nv_ver=610.57.04
 _nv_pkg="NVIDIA-Linux-x86_64-${_nv_ver}"
 _nv_open_pkg="NVIDIA-kernel-module-source-${_nv_ver}"
-_nv_580xx_ver=580.196.11
+_nv_580xx_ver=580.196.07
 _nv_580xx_pkg="NVIDIA-Linux-x86_64-${_nv_580xx_ver}"
 source=(
-    "https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz"{,.asc}
+    "https://ghfast.top/https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz"{,.asc}
     "config"
 )
 validpgpkeys=(
@@ -267,8 +278,7 @@ fi
 if [ "$_build_nvidia_580xx" = "yes" ]; then
     source+=("https://us.download.nvidia.com/XFree86/Linux-x86_64/${_nv_580xx_ver}/${_nv_580xx_pkg}.run"
              "${_patchsource}/misc/nvidia-580xx/0001-Enable-atomic-kernel-modesetting-by-default.patch"
-             "${_patchsource}/misc/nvidia-580xx/0002-fix-hw-cursor-kde.patch"
-             "${_patchsource}/misc/nvidia-580xx/0005-uvm-Guard-bottom-half-queue-flush-on-suspend.patch")
+             "${_patchsource}/misc/nvidia-580xx/0002-fix-hw-cursor-kde.patch")
 fi
 
 # Use generated AutoFDO Profile
@@ -302,9 +312,9 @@ case "$_cpusched" in
         source+=("${_patchsource}/misc/0001-rt-i915.patch");;
 esac
 
-export KBUILD_BUILD_HOST=cachyos
-export KBUILD_BUILD_USER="$pkgbase"
-export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+export KBUILD_BUILD_HOST=R730
+export KBUILD_BUILD_USER=kb
+export KBUILD_BUILD_TIMESTAMP="$(TZ=Asia/Shanghai date -R${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
 
 _die() { error "$@" ; exit 1; }
 
@@ -317,7 +327,7 @@ prepare() {
 
     echo "Setting version..."
     echo "-$pkgrel" > localversion.10-pkgrel
-    echo "${pkgbase#linux}" > localversion.20-pkgname
+    echo "-kbkernel-cachy-t480" > localversion.20-pkgname
 
     local src
     for patch in "${source[@]}"; do
@@ -335,8 +345,75 @@ prepare() {
         fi
     done
 
+    # ===== 关闭 Intel 无线 LAR：补回 iwlwifi lar_disable 模块参数 =====
+    echo "Restoring iwlwifi lar_disable module param (Intel LAR off)..."
+    python3 - "$PWD" <<'KB_LAR_PY'
+import sys, pathlib
+root = pathlib.Path(sys.argv[1]) / "drivers/net/wireless/intel/iwlwifi"
+
+def _edit(rel, old, new):
+    p = root / rel
+    s = p.read_text(encoding="utf-8")
+    if new in s:
+        return
+    assert s.count(old) == 1, "KB-LAR anchor not unique: %s (%d)" % (rel, s.count(old))
+    p.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+_edit("iwl-modparams.h",
+      "\tbool disable_11be;\n};",
+      "\tbool disable_11be;\n\tbool lar_disable;\n};")
+_edit("iwl-drv.c",
+      "module_param_named(disable_11be, iwlwifi_mod_params.disable_11be, bool, 0444);\n"
+      "MODULE_PARM_DESC(disable_11be, \"Disable EHT capabilities (default: false)\");",
+      "module_param_named(disable_11be, iwlwifi_mod_params.disable_11be, bool, 0444);\n"
+      "MODULE_PARM_DESC(disable_11be, \"Disable EHT capabilities (default: false)\");\n"
+      "module_param_named(lar_disable, iwlwifi_mod_params.lar_disable, bool, 0444);\n"
+      "MODULE_PARM_DESC(lar_disable, \"disable LAR functionality (default: N)\");")
+_edit("mvm/mvm.h",
+      "\tif (mvm->trans->cfg->nvm_type == IWL_NVM_EXT)\n\t\treturn nvm_lar && tlv_lar;\n",
+      "\tif (iwlwifi_mod_params.lar_disable)\n\t\treturn false;\n"
+      "\tif (mvm->trans->cfg->nvm_type == IWL_NVM_EXT)\n\t\treturn nvm_lar && tlv_lar;\n")
+print("KB-LAR: lar_disable module parameter restored")
+KB_LAR_PY
+    # ===== BORE：7.3.1+ 新增 update_protect_slice() 的 slice 分支（上游补丁未覆盖）=====
+    # 上游 7.3.1 的 update_protect_slice() 仍用 normalized_sysctl_sched_base_slice；
+    # CachyOS BORE 补丁只给 set_protect_slice() 加了 CONFIG_SCHED_BORE 分支，
+    # BORE 模式下该符号不存在 → 编译报错（kernel/sched/fair.c: use of undeclared identifier）。
+    echo "Patching update_protect_slice (BORE slice)..."
+    python3 - <<'KB_BORE_PY'
+import pathlib
+p = pathlib.Path("kernel/sched/fair.c")
+s = p.read_text(encoding="utf-8")
+old = """static inline void update_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+\tu64 vruntime = min_vruntime(se->vruntime, avg_vruntime(cfs_rq));
+\tu64 slice = normalized_sysctl_sched_base_slice;"""
+new = """static inline void update_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)
+{
+\tu64 vruntime = min_vruntime(se->vruntime, avg_vruntime(cfs_rq));
+#ifdef CONFIG_SCHED_BORE
+\tu64 slice = sysctl_sched_base_slice;
+#else /* CONFIG_SCHED_BORE */
+\tu64 slice = normalized_sysctl_sched_base_slice;
+#endif /* CONFIG_SCHED_BORE */"""
+if new in s:
+    print("KB-BORE: already patched")
+elif s.count(old) == 1:
+    p.write_text(s.replace(old, new, 1), encoding="utf-8")
+    print("KB-BORE: update_protect_slice patched")
+else:
+    print("KB-BORE: anchor not found, skipped")
+KB_BORE_PY
+
     echo "Setting config..."
     cp ../config .config
+
+    ### ===== DEBUG_INFO 可选开关（_use_debug_info） =====
+    # 注意：关闭 DEBUG_INFO 会连带删掉 BTF（BTF 由 DWARF 生成），dae 等 eBPF 程序将无法运行。
+    if [ "$_use_debug_info" != "yes" ]; then
+        echo "WARNING: 关闭 CONFIG_DEBUG_INFO/BTF（_use_debug_info=$_use_debug_info）——eBPF/BTF 程序（如 dae）将不可用"
+        scripts/config -d DEBUG_INFO -d DEBUG_INFO_DWARF5 -d DEBUG_INFO_DWARF4 -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES
+    fi
 
     ### Select CPU optimization
     if [ -n "$_processor_opt" ]; then
@@ -569,7 +646,7 @@ build() {
     cd "$_srcname"
     make "${BUILD_FLAGS[@]}" -j"$(nproc)" all
 
-    if ! _is_ci_build; then
+    if ! _is_ci_build && [ "$_use_debug_info" = "yes" ]; then
         make -C tools/bpf/bpftool vmlinux.h feature-clang-bpf-co-re=1
     fi
 
@@ -623,8 +700,8 @@ _package() {
     provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE V4L2LOOPBACK-MODULE NTSYNC-MODULE VHBA-MODULE ADIOS-MODULE)
     # Replace LTO kernel with the default kernel
     if _is_lto_kernel; then
-        provides+=(linux-cachyos-lto=$_kernver)
-        replaces=(linux-cachyos-lto)
+        provides+=(linux-kbkernel-cachy-lto=$_kernver)
+        replaces=(linux-kbkernel-cachy-lto)
     fi
 
     cd "$_srcname"
@@ -645,6 +722,9 @@ _package() {
 
     # remove build links
     rm "$modulesdir"/build
+    # ===== 许可文本（GPL-2.0）=====
+    install -Dt "$pkgdir/usr/share/licenses/$pkgname" -m644 COPYING
+
 }
 
 _package-headers() {
@@ -662,8 +742,8 @@ _package-headers() {
     provides=(LINUX-HEADERS)
 
     if _is_lto_kernel; then
-        provides+=(linux-cachyos-lto-headers=$_kernver)
-        replaces=(linux-cachyos-lto-headers)
+        provides+=(linux-kbkernel-cachy-lto-headers=$_kernver)
+        replaces=(linux-kbkernel-cachy-lto-headers)
         depends+=(clang llvm lld 'pahole>=1:1.32-2')
     fi
 
@@ -674,7 +754,7 @@ _package-headers() {
     install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map \
         localversion.* version vmlinux
 
-    if ! _is_ci_build; then
+    if ! _is_ci_build && [ "$_use_debug_info" = "yes" ]; then
         install -Dt "$builddir" -m644 tools/bpf/bpftool/vmlinux.h
     fi
 
@@ -875,5 +955,6 @@ done
 
 b2sums=('2c4431a2b5033832bb934845977ee8a6355228b41527fd70e0c3dc51453344c639710f28718e503a880b2273d8c82af5976ff20b8aabb3c1a372e3f37de89864'
         'SKIP'
-        'e6fc382da6b317f14b0ffe1e22e120ea8c9efa03a95ee58360765629b7b81f89e98f04349134232215ae0ff8aa10c2200a7551a3c3aeb1e5d1fb1e4c5673f0e9'
-        'c992567bd7dd8553432be496ffa1c17e2f5ebe9c7edb51945cf977e1b742dd6517c210d8843bb82744ca705efd07f8027cd7dde41b50215ebd707a34aa81462e')
+        'f5d5501c02571b79584c942aa752a7b1bfcd74d1d38c5b8e0382aea3de4a42b24d8522aa70d2c5cd1102c4264116bf3343802316af1b531ac7f5dd9b5cd3734f'
+        'c992567bd7dd8553432be496ffa1c17e2f5ebe9c7edb51945cf977e1b742dd6517c210d8843bb82744ca705efd07f8027cd7dde41b50215ebd707a34aa81462e'
+        '355a279dea4edf0148cc6499b770bb6d07c55623ea334e6b0db52eba746454d5afafe58bbcf357c9bc53aaa1319a610cd167dba77f6c866835077aed85a2d45c')
