@@ -25,5 +25,6 @@ kbkernelBuild(
   image:    'kbkernel-cachy-kbuild:latest',
   jobs:     (params.JOBS ?: '40') as Integer,
   timeoutM: 300,
-  dryRun:   params.DRY_RUN == true
+  dryRun:   params.DRY_RUN == true,
+  publish:  'gh-release'
 )
