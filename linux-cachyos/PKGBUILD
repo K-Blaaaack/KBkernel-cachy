@@ -195,8 +195,8 @@ _minor=0
 #_minorc=$((_minor+1))
 #_rcver=rc8
 pkgver=${_major}.${_minor}
-_tagrel=1
-pkgrel=1
+_tagrel=2
+pkgrel=2
 _srcname=cachyos-${_major}.${_minor}-${_tagrel}
 pkgdesc='KBkernel-cachy Linux（CachyOS EEVDF/LTO 基座 + BORE + ThinLTO + x86-64-v3，关闭 Intel 无线 LAR）'
 _kernver="$pkgver-$pkgrel"
@@ -970,7 +970,7 @@ for _p in "${pkgname[@]}"; do
     }"
 done
 
-b2sums=('e8d03173e177b8312c00eb676f970031a40613b9fa3ba6142573b6e7b244ced3f8af4bc9521f274c99c90d68c3e7db9c4f2c2997ba2703fd27c828582341001a'
+b2sums=('00cccaab7705f2954677955ef15732d2becb4fbcef5139b4218e8872e0dfca3941b244f6792be89569cf1515ed91943a09f7ec5e5a0adf467e3dcbf801c5f8e4'
         'SKIP'
         '21343697f5f1647aadbdec8a4aa477b10622e5ae04fa07fcf6f9bab67dece7180872676bdc49a90de5d273c2c13127c5812a7ca67dbd9edce3e26e8c38d358d1'
         'cb10d76ed978235db2f7db2de8a239331cf0b1bbf0482d32a5037e3602d6f9fb10a582a719ea49d53b7c15ff465e0f1a0594e61f3b235508336c67aa13f12bb4'
